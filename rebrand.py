@@ -12,6 +12,7 @@ What it changes (user-visible surface only):
   * Help menu: removes velxio.dev / Discord / pricing links, adds a source-code
     link and an upstream credit (keeps the AGPLv3 §13 source offer visible)
   * disables the GitHub-star popup and the velxio.dev "What's New" news feed
+  * hides the component picker's "ONLINE" ad cards that open velxio.com
   * strips velxio.dev sitemap / robots / llms.txt marketing content
   * replaces the social-preview image (branding/og-image.png + .svg)
   * recolours the whole UI to #A70CFF / black / white (tokens, literals, favicon)
@@ -218,6 +219,30 @@ def patch_popups(tree: Path, rep: Report) -> None:
         "      <NewsAnnouncer />",
         "      {false && <NewsAnnouncer />}",
         "disable velxio.dev news popup (UI)",
+    )
+
+
+def patch_online_only_ads(tree: Path, rep: Report) -> None:
+    """Hide the "ONLINE" ad cards in the component picker.
+
+    Upstream lists boards and parts that only exist in the hosted editor and
+    shows them as picker cards that open velxio.com when clicked. None of them
+    work in this build, so every ad is suppressed and the link target is
+    pointed at our own site in case a future upstream card slips through.
+    """
+    path = tree / "frontend/src/lib/onlineOnlyBoards.ts"
+    # `true ||` keeps suppressedAdIds and `id` referenced (noUnused* still pass).
+    replace_exact(
+        rep, path,
+        "  return suppressedAdIds.has(id);",
+        "  return true || suppressedAdIds.has(id);",
+        "picker: hide velxio.com online-only board/component ads",
+    )
+    replace_exact(
+        rep, path,
+        "export const ONLINE_EDITOR_URL = 'https://velxio.com';",
+        f"export const ONLINE_EDITOR_URL = '{SITE_URL}';",
+        "picker: ad link target -> own site",
     )
 
 
@@ -829,6 +854,7 @@ PATCHES = (
     patch_header,
     patch_help_menu,
     patch_popups,
+    patch_online_only_ads,
     patch_manifest,
     patch_seo_files,
     patch_seo_routes,
